@@ -1,0 +1,28 @@
+{
+  "name": "drop-renban",
+  "productName": "ドロップ連番",
+  "version": "1.0.0",
+  "description": "ファイルをドロップすると連番の名前に変えるだけのアプリ",
+  "author": "GR-JUN",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/rename.test.js",
+    "test:ui": "xvfb-run -a node test/ui.js",
+    "dist": "electron-builder --win --x64 && rm -rf dist/drop-renban && mv dist/win-unpacked dist/drop-renban"
+  },
+  "build": {
+    "appId": "com.droprenban.app",
+    "executableName": "drop-renban",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "rename.js", "preload.js", "renderer/**/*"],
+    "electronLanguages": ["ja", "en-US"],
+    "win": { "icon": "build/icon.png", "target": [{ "target": "dir", "arch": ["x64"] }] }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  }
+}

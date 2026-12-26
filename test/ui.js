@@ -1,0 +1,106 @@
+// 実際のElectronを仮想画面(Xvfb)で起動する通しテスト。本物のドラッグ&ドロップ入力をCDPで送る。
+const { _electron } = require('playwright-core');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-'));
+const data = path.join(tmp, 'userData');
+let n = 0;
+function folder(names) {
+  const dir = path.join(tmp, `写真${++n}`);
+  fs.mkdirSync(dir);
+  for (const f of names) fs.writeFileSync(path.join(dir, f), f);
+  return { dir, files: names.map((f) => path.join(dir, f)), ls: () => fs.readdirSync(dir).sort() };
+}
+async function launch(...args) {
+  const app = await _electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', `--user-data-dir=${data}`, root, ...args] });
+  const page = await app.firstWindow();
+  page.on('pageerror', (e) => { console.error('PAGE ERROR', e); process.exitCode = 1; });
+  return { app, page };
+}
+async function drop(page, files) {
+  const c = await page.context().newCDPSession(page);
+  const b = await page.locator('#drop').boundingBox();
+  for (const type of ['dragEnter', 'dragOver', 'drop']) {
+    await c.send('Input.dispatchDragEvent', { type, x: b.x + b.width / 2, y: b.y + b.height / 2,
+      data: { items: [], files, dragOperationsMask: 1 } });
+  }
+}
+const status = (page, re) => page.waitForFunction((s) => new RegExp(s).test(document.getElementById('status').textContent), re.source, { timeout: 8000 });
+const noOverflow = async (page, label) => assert.deepEqual(await page.evaluate(() => {
+  const bad = [...document.querySelectorAll('button,label,input,#dropText')].filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.width && (r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 2);
+  }).map((e) => e.id || e.textContent.trim());
+  return bad;
+}), [], label);
+
+(async () => {
+  let { app, page } = await launch();
+  await page.waitForSelector('body[data-ready]');
+  await noOverflow(page, '初期サイズ');
+
+  let f = folder(['p10.jpg', 'p9.jpg', 'p1.jpg']);
+  await drop(page, f.files); await status(page, /3件を変更/);
+  assert.deepEqual(f.ls(), ['001.jpg', '002.jpg', '003.jpg']);
+  assert.equal(fs.readFileSync(path.join(f.dir, '003.jpg'), 'utf8'), 'p10.jpg');
+  await page.click('#undo'); await status(page, /元の名前/);
+  assert.deepEqual(f.ls(), ['p1.jpg', 'p10.jpg', 'p9.jpg']);
+  console.log('ok 単純連番・元に戻す');
+
+  await page.click('text=フォルダ名＋連番');
+  await drop(page, f.files); await status(page, /3件を変更/);
+  assert.deepEqual(f.ls(), [1, 2, 3].map((i) => `写真1_00${i}.jpg`));
+  console.log('ok フォルダ名＋連番');
+
+  await page.click('text=指定名＋連番');
+  f = folder(['a.jpg', 'b.png']);
+  await drop(page, f.files); await status(page, /入力してください/);
+  await page.fill('#customName', 'ナイフ');
+  await noOverflow(page, '指定名');
+  await drop(page, f.files); await status(page, /2件を変更/);
+  assert.deepEqual(f.ls(), ['ナイフ_001.jpg', 'ナイフ_002.png']);
+  console.log('ok 指定名＋連番');
+
+  await page.click('#openSettings');
+  await page.fill('#start', '5'); await page.fill('#digits', '2'); await page.fill('#separator', '-');
+  await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path.join(root, 'build', 'icon.png'));
+  await page.click('#pickImage');
+  await page.waitForFunction(() => document.getElementById('dropImage').naturalWidth > 0);
+  await noOverflow(page, '設定');
+  await page.click('text=アプリを終了する');
+  await page.click('#closeSettings');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(360, 460));
+  await page.waitForTimeout(300);
+  await noOverflow(page, '最小サイズ');
+  await app.close();
+
+  ({ app, page } = await launch());
+  await page.waitForSelector('body[data-ready]');
+  await page.waitForFunction(() => document.getElementById('dropImage').naturalWidth > 0);
+  assert.equal(await page.inputValue('#customName'), 'ナイフ');
+  assert.equal(await page.isChecked('[value=quit]'), true);
+  assert.match(await page.textContent('#example'), /ナイフ-05\.jpg/);
+  console.log('ok 設定・画像が再起動後も残る');
+
+  f = folder(['a.jpg', 'b.jpg']);
+  fs.writeFileSync(path.join(f.dir, 'ナイフ-06.jpg'), 'keep');
+  await drop(page, f.files); await status(page, /既にある/);
+  await page.waitForTimeout(2000);
+  assert.equal(app.process().exitCode, null, 'エラー時は終了しない');
+  assert.equal(f.ls().length, 3);
+  fs.rmSync(path.join(f.dir, 'ナイフ-06.jpg'));
+  const closed = app.waitForEvent('close', { timeout: 8000 });
+  await drop(page, f.files); await closed;
+  assert.deepEqual(f.ls(), ['ナイフ-05.jpg', 'ナイフ-06.jpg']);
+  console.log('ok 上書き防止・終了後にアプリ終了');
+
+  f = folder(['x.jpg', 'y.jpg']);
+  ({ app } = await launch(...f.files));
+  await app.waitForEvent('close', { timeout: 8000 }).catch((e) => { if (app.process().exitCode === null) throw e; });
+  assert.deepEqual(f.ls(), ['ナイフ-05.jpg', 'ナイフ-06.jpg']);
+  console.log('ok アイコンへのドロップで起動');
+})().then(() => { console.log('ALL OK'); process.exit(process.exitCode || 0); }, (e) => { console.error(e); process.exit(1); });

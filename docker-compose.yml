@@ -1,0 +1,11 @@
+services:
+  builder:
+    build: .
+    network_mode: bridge
+    shm_size: 1gb
+    volumes:
+      - .:/project
+      - node_modules:/project/node_modules
+
+volumes:
+  node_modules:

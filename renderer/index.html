@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file:">
+<title>ドロップ連番</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <fieldset id="modes">
+    <legend>名前の付け方</legend>
+    <label><input type="radio" name="mode" value="simple"><span>単純連番</span></label>
+    <label><input type="radio" name="mode" value="folder"><span>フォルダ名＋連番</span></label>
+    <label><input type="radio" name="mode" value="custom"><span>指定名＋連番</span></label>
+  </fieldset>
+  <input id="customName" type="text" placeholder="ファイル名を入力" aria-label="指定ファイル名" hidden>
+  <p id="example"></p>
+
+  <button id="drop" type="button">
+    <img id="dropImage" alt="" hidden>
+    <span id="dropText"><b>ここにファイルをドロップ</b><small>クリックで選択もできます</small></span>
+  </button>
+
+  <footer>
+    <p id="status" role="status"></p>
+    <button id="undo" type="button" hidden>元に戻す</button>
+    <button id="openSettings" type="button">設定</button>
+  </footer>
+</main>
+
+<dialog id="settings">
+  <h1>設定</h1>
+  <fieldset>
+    <legend>連番を付け終わったら</legend>
+    <label><input type="radio" name="quitAfter" value="stay">そのままにしておく</label>
+    <label><input type="radio" name="quitAfter" value="quit">アプリを終了する</label>
+  </fieldset>
+  <fieldset class="grid">
+    <legend>番号</legend>
+    <label for="start">開始番号</label><input id="start" type="number" min="0" max="999999">
+    <label for="digits">桁数</label><input id="digits" type="number" min="1" max="8">
+    <label for="separator">区切り文字</label><input id="separator" type="text" maxlength="10" placeholder="なし">
+  </fieldset>
+  <fieldset>
+    <legend>ドロップエリアの画像</legend>
+    <button id="pickImage" type="button">画像を選ぶ</button>
+    <button id="resetImage" type="button">最初の状態に戻す</button>
+    <p id="imageError" role="alert"></p>
+  </fieldset>
+  <button id="closeSettings" type="button" class="primary">閉じる</button>
+</dialog>
+<script src="renderer.js"></script>
+</body>
+</html>
