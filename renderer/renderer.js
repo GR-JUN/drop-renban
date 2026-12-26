@@ -4,10 +4,14 @@ const QUIT_DELAY = 1500; // 結果を読めるよう少し待ってから終了�
 let state;
 let busy = false;
 let quitTimer;
+let statusTimer;
 
 function showStatus(text, kind = '') {
   $('status').textContent = text;
   $('status').className = kind;
+  // 小さい表示では結果がドロップエリアに重なるので、成功の表示は少しで消す（エラーは残す）
+  clearTimeout(statusTimer);
+  if (kind === 'ok') statusTimer = setTimeout(() => $('status').classList.add('old'), 4000);
 }
 
 function updateExample() {
@@ -15,6 +19,8 @@ function updateExample() {
   const num = (n) => String(n).padStart(state.digits, '0');
   $('example').textContent = `例: ${prefix}${num(state.start)}.jpg、${prefix}${num(state.start + 1)}.jpg …`;
   $('customName').hidden = state.mode !== 'custom';
+  $('modeName').textContent = { simple: '単純連番', folder: 'フォルダ名＋連番', custom: '指定名＋連番' }[state.mode];
+  $('drop').title = `${$('modeName').textContent}　${$('example').textContent}`;
 }
 
 function updateImage() {

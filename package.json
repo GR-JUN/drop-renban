@@ -1,7 +1,7 @@
 {
   "name": "drop-renban",
   "productName": "ドロップ連番",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "ファイルをドロップすると連番の名前に変えるだけのアプリ",
   "author": "GR-JUN",
   "private": true,

@@ -74,12 +74,31 @@ const noOverflow = async (page, label) => assert.deepEqual(await page.evaluate((
   await page.waitForFunction(() => document.getElementById('dropImage').naturalWidth > 0);
   assert.equal(await page.isVisible('#dropText'), false, '画像があるとき文字は出さない');
   await noOverflow(page, '設定');
-  await page.click('text=アプリを終了する');
   await page.click('#closeSettings');
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(360, 460));
   await page.waitForTimeout(300);
-  await noOverflow(page, '最小サイズ');
+  await noOverflow(page, '360x460');
+  assert.equal(await page.isVisible('#modes'), true);
+  for (const [w, h] of [[240, 260], [120, 150]]) {
+    await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0].setSize(...s), [w, h]);
+    await page.waitForFunction((x) => innerWidth === x, w);
+    await noOverflow(page, `${w}x${h}`);
+    const b = await page.locator('#drop').boundingBox();
+    assert.ok(b.width >= w - 16 && b.height >= h * 0.7, `ドロップエリア ${JSON.stringify(b)}`);
+    assert.equal(await page.isVisible('#openSettings'), w === 240);
+    await page.evaluate(() => { document.getElementById('dropText').hidden = false; });
+    await noOverflow(page, `${w}x${h} 画像なし`);
+    await page.evaluate(() => { document.getElementById('dropText').hidden = true; });
+  }
+  const small = folder(['a.jpg']);
+  await drop(page, small.files); await status(page, /1件を変更/);
+  assert.deepEqual(small.ls(), ['ナイフ-05.jpg']);
+  assert.equal(await page.isVisible('#status'), true);
+  console.log('ok 小さい表示でもドロップできる');
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 60, y: 50, width: 700, height: 650 }));
+  await page.click('#openSettings');
+  await page.click('text=アプリを終了する');
+  await page.click('#closeSettings');
   await page.waitForTimeout(800);
   const saved = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).bounds;
   assert.deepEqual([saved.width, saved.height], [700, 650], '閉じる前に保存される');

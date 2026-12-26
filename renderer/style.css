@@ -48,3 +48,29 @@ dialog .grid { display: grid; grid-template-columns: 90px 110px; gap: 6px; align
 #imageError:empty { display: none; }
 .primary { width: 100%; background: var(--accent); border-color: var(--accent); color: #fff; }
 #version { margin: 0 0 8px; color: var(--sub); font-size: 12px; text-align: right; }
+
+/* 小さくしたとき: ドロップエリアを優先し、名前の付け方は大きくしたときだけ出す */
+#modeName { display: none !important; }
+@media (max-width: 339px), (max-height: 399px) {
+  main { padding: 6px; gap: 6px; }
+  #modes, #customName, #example, #hint { display: none !important; }
+  #modeName { display: block !important; }
+  #dropText { padding: 4px; }
+  #dropText b { font-size: 14px; }
+  footer { gap: 4px; }
+  footer button { padding: 3px 8px; font-size: 12px; }
+  #status { font-size: 12px; max-height: 54px; }
+  dialog { padding: 12px; }
+  dialog .grid { grid-template-columns: 1fr 1fr; }
+  dialog .grid input { width: 100%; min-width: 0; }
+}
+/* さらに小さいとき: ドロップエリアだけ。結果はその上に重ねる */
+@media (max-width: 229px), (max-height: 199px) {
+  main { padding: 3px; }
+  #dropText b { font-size: 12px; }
+  #dropText small { font-size: 11px; }
+  footer { position: absolute; left: 6px; right: 6px; bottom: 6px; min-height: 0; pointer-events: none; }
+  footer button { display: none; }
+  #status { max-height: calc(100vh - 14px); padding: 3px 5px; border-radius: 5px; background: rgba(255,255,255,.94); font-size: 11px; pointer-events: auto; }
+  #status:empty, #status.old { display: none; }
+}

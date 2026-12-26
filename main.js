@@ -168,8 +168,8 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
     ...savedBounds(),
-    minWidth: 360,
-    minHeight: 460,
+    minWidth: 120,
+    minHeight: 150,
     title: 'ドロップ連番',
     backgroundColor: '#f4f6f8',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
