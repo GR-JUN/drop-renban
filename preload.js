@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('renban', {
   pathOf: (file) => webUtils.getPathForFile(file),
   getState: call('get-state'),
   takeLaunchFiles: call('take-launch-files'),
+  onLaunchFiles: (fn) => ipcRenderer.on('launch-files', () => fn()),
   saveSettings: call('save-settings'),
   rename: call('rename'),
   undo: call('undo'),

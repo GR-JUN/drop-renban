@@ -31,7 +31,6 @@ input[type=radio] { accent-color: var(--accent); }
 #dropText b, #dropText small { display: block; }
 #dropText b { font-size: 18px; }
 #dropText small { color: var(--sub); }
-#drop.hasImage #dropText { align-self: end; margin-bottom: 14px; border-radius: 8px; background: rgba(255,255,255,.88); }
 
 footer { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 #status { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: 13px; max-height: 80px; overflow-y: auto; user-select: text; }
@@ -48,3 +47,4 @@ dialog .grid { display: grid; grid-template-columns: 90px 110px; gap: 6px; align
 #imageError { margin: 4px 0 0; }
 #imageError:empty { display: none; }
 .primary { width: 100%; background: var(--accent); border-color: var(--accent); color: #fff; }
+#version { margin: 0 0 8px; color: var(--sub); font-size: 12px; text-align: right; }

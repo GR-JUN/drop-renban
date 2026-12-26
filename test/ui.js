@@ -3,6 +3,7 @@ const { _electron } = require('playwright-core');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
+const { spawn } = require('child_process');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
@@ -66,21 +67,30 @@ const noOverflow = async (page, label) => assert.deepEqual(await page.evaluate((
   console.log('ok 指定名＋連番');
 
   await page.click('#openSettings');
+  assert.match(await page.textContent('#version'), /^バージョン \d+\.\d$/);
   await page.fill('#start', '5'); await page.fill('#digits', '2'); await page.fill('#separator', '-');
   await app.evaluate(({ dialog }, p) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, path.join(root, 'build', 'icon.png'));
   await page.click('#pickImage');
   await page.waitForFunction(() => document.getElementById('dropImage').naturalWidth > 0);
+  assert.equal(await page.isVisible('#dropText'), false, '画像があるとき文字は出さない');
   await noOverflow(page, '設定');
   await page.click('text=アプリを終了する');
   await page.click('#closeSettings');
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(360, 460));
   await page.waitForTimeout(300);
   await noOverflow(page, '最小サイズ');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 60, y: 50, width: 700, height: 650 }));
+  await page.waitForTimeout(800);
+  const saved = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).bounds;
+  assert.deepEqual([saved.width, saved.height], [700, 650], '閉じる前に保存される');
   await app.close();
 
   ({ app, page } = await launch());
   await page.waitForSelector('body[data-ready]');
   await page.waitForFunction(() => document.getElementById('dropImage').naturalWidth > 0);
+  assert.deepEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize()), [700, 650]);
+  assert.equal(await page.isVisible('#dropText'), false);
+  console.log('ok ウィンドウの大きさが残る');
   assert.equal(await page.inputValue('#customName'), 'ナイフ');
   assert.equal(await page.isChecked('[value=quit]'), true);
   assert.match(await page.textContent('#example'), /ナイフ-05\.jpg/);
@@ -93,8 +103,13 @@ const noOverflow = async (page, label) => assert.deepEqual(await page.evaluate((
   assert.equal(app.process().exitCode, null, 'エラー時は終了しない');
   assert.equal(f.ls().length, 3);
   fs.rmSync(path.join(f.dir, 'ナイフ-06.jpg'));
+  const second = spawn(require('electron'), ['--no-sandbox', `--user-data-dir=${data}`, root, path.join(f.dir, 'なし.jpg')]);
+  assert.equal(await new Promise((r) => second.on('exit', r)), 0);
+  assert.equal(app.windows().length, 1);
+  console.log('ok 二重起動しない');
   const closed = app.waitForEvent('close', { timeout: 8000 });
-  await drop(page, f.files); await closed;
+  spawn(require('electron'), ['--no-sandbox', `--user-data-dir=${data}`, root, ...f.files]); // 起動中にアイコンへドロップ
+  await closed;
   assert.deepEqual(f.ls(), ['ナイフ-05.jpg', 'ナイフ-06.jpg']);
   console.log('ok 上書き防止・終了後にアプリ終了');
 

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -12,7 +12,7 @@ const DEFAULTS = {
   digits: 3,
   quitAfter: false,
   image: '', // userData内のファイル名
-  bounds: null,
+  bounds: null, // { x, y, width, height, maximized }
   lastBatch: [], // 「元に戻す」用。再起動後も使えるよう保存する
 };
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'];
@@ -58,7 +58,8 @@ function publicState() {
     const p = path.join(app.getPath('userData'), config.image);
     if (fs.existsSync(p)) imageUrl = pathToFileURL(p).href;
   }
-  return { mode, customName, separator, start, digits, quitAfter, imageUrl, canUndo: config.lastBatch.length > 0 };
+  return { mode, customName, separator, start, digits, quitAfter, imageUrl, canUndo: config.lastBatch.length > 0,
+    version: app.getVersion().split('.').slice(0, 2).join('.') };
 }
 
 // 失敗は例外ではなく { error } で返す（IPC越しだとメッセージに余計な文字が付くため）
@@ -132,12 +133,41 @@ handle('pick-image', async () => {
 handle('reset-image', () => setImage(null));
 handle('quit', () => app.quit());
 
+// 前回の位置が今の画面に収まらない場合（モニターを外した等）は、大きさだけ使う
+function savedBounds() {
+  const b = config.bounds;
+  if (!b) return { width: 440, height: 580 };
+  const size = { width: b.width, height: b.height };
+  if (!Number.isFinite(b.x) || !Number.isFinite(b.y)) return size;
+  const visible = screen.getAllDisplays().some(({ workArea: a }) =>
+    b.x + 80 < a.x + a.width && b.x + b.width - 80 > a.x && b.y >= a.y - 10 && b.y + 40 < a.y + a.height);
+  return visible ? { ...size, x: b.x, y: b.y } : size;
+}
+
+let boundsTimer;
+function saveBounds() {
+  clearTimeout(boundsTimer);
+  boundsTimer = null;
+  config.bounds = { ...win.getNormalBounds(), maximized: win.isMaximized() };
+  try { saveConfig(); } catch (e) { console.error(e); }
+}
+
+// 設定を共有しているので同時に動かすのは1つだけ（2つ開くと古い設定で上書きし合う）。
+// 2つ目の起動は、渡されたファイルごと開いているウィンドウに引き継ぐ。
+if (!app.requestSingleInstanceLock({ files: launchFiles })) app.exit(0);
+app.on('second-instance', (_e, _argv, _cwd, data) => {
+  launchFiles.push(...(data?.files || []));
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+  win.webContents.send('launch-files');
+});
+
 app.whenReady().then(() => {
   loadConfig();
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: config.bounds?.width || 440,
-    height: config.bounds?.height || 580,
+    ...savedBounds(),
     minWidth: 360,
     minHeight: 460,
     title: 'ドロップ連番',
@@ -146,11 +176,11 @@ app.whenReady().then(() => {
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.on('close', () => {
-    const { width, height } = win.getNormalBounds();
-    config.bounds = { width, height };
-    try { saveConfig(); } catch (e) { console.error(e); }
-  });
+  if (config.bounds?.maximized) win.maximize();
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) {
+    win.on(ev, () => { clearTimeout(boundsTimer); boundsTimer = setTimeout(saveBounds, 300); });
+  }
+  win.on('close', () => { if (boundsTimer) saveBounds(); });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 });
 app.on('window-all-closed', () => app.quit());

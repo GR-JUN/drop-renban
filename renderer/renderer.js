@@ -21,7 +21,7 @@ function updateImage() {
   const has = !!state.imageUrl;
   $('dropImage').hidden = !has;
   if (has) $('dropImage').src = state.imageUrl; else $('dropImage').removeAttribute('src');
-  $('drop').classList.toggle('hasImage', has);
+  $('dropText').hidden = has; // 画像を隠さないよう、文字は画像がないときだけ出す
   $('resetImage').disabled = !has;
 }
 
@@ -103,7 +103,7 @@ $('dropImage').addEventListener('error', () => {
   if (!state.imageUrl) return;
   $('imageError').textContent = 'この画像は表示できません。別の画像を選んでください';
   $('dropImage').hidden = true;
-  $('drop').classList.remove('hasImage');
+  $('dropText').hidden = false;
 });
 
 (async () => {
@@ -111,9 +111,12 @@ $('dropImage').addEventListener('error', () => {
   document.querySelector(`[name=mode][value=${state.mode}]`).checked = true;
   document.querySelector(`[name=quitAfter][value=${state.quitAfter ? 'quit' : 'stay'}]`).checked = true;
   for (const id of ['customName', 'separator', 'start', 'digits']) $(id).value = state[id];
+  $('version').textContent = `バージョン ${state.version}`;
   $('undo').hidden = !state.canUndo;
   updateExample();
   updateImage();
   document.body.dataset.ready = '1';
-  run(await api.takeLaunchFiles());
+  const takeFiles = async () => run(await api.takeLaunchFiles());
+  api.onLaunchFiles(takeFiles);
+  takeFiles();
 })();
